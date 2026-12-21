@@ -435,3 +435,311 @@ function get_table_last_order($tableID)
 {
     return htmlentities(get_staff_meta(get_staff_user_id(), $tableID . '-table-last-order'));
 }
+
+function data_tables_purchase_tracker_init($aColumns, $join = [], $where = [], $additionalSelect = [], $sGroupBy = '', $having = '')
+{
+    $CI = &get_instance();
+    $data = $CI->input->post();
+
+    /*
+     * Paging
+     */
+    $sLimit = '';
+    if ((is_numeric($CI->input->post('start'))) && $CI->input->post('length') != '-1') {
+        $sLimit = 'LIMIT ' . intval($CI->input->post('start')) . ', ' . intval($CI->input->post('length'));
+    }
+
+    $sTable = "(
+        SELECT combined_orders.*
+        FROM (
+            SELECT 
+                gr.id AS id,
+                gr.goods_receipt_code,
+                gr.supplier_code AS supplier_name,
+                gr.buyer_id,
+                gr.pr_order_id,
+                gr.date_add,
+                gr.approval,
+                1 AS type,
+                gr.project,
+                NULL AS order_item_type,
+                grd.id AS item_detail_id,
+                grd.commodity_code,
+                grd.description,
+                COALESCE(pod.po_quantities, 0) AS po_quantities,
+                grd.quantities,
+                (COALESCE(pod.po_quantities, 0) - COALESCE(grd.quantities, 0)) AS remaining_quantities,
+                grd.unit_id,
+                grd.imp_local_status,
+                grd.tracker_status,
+                grd.production_status,
+                grd.payment_date,
+                grd.est_delivery_date,
+                COALESCE(grd.delivery_date, gr.date_add) AS delivery_date,
+                grd.remarks,
+                grd.lead_time_days,
+                COALESCE(grd.advance_payment, 0) AS advance_payment,
+                grd.shop_submission,
+                grd.shop_approval,
+                grd.actual_remarks,
+                po.delivery_status
+            FROM tblgoods_receipt_detail AS grd
+            LEFT JOIN tblgoods_receipt AS gr ON gr.id = grd.goods_receipt_id
+            LEFT JOIN (
+                SELECT pur_order, item_code, SUM(quantity) AS po_quantities
+                FROM tblpur_order_detail
+                GROUP BY pur_order, item_code
+            ) AS pod ON pod.pur_order = gr.pr_order_id AND pod.item_code = grd.commodity_code
+            LEFT JOIN tblpur_orders AS po ON po.id = pod.pur_order
+
+            UNION ALL
+
+            SELECT
+                po.id AS id,
+                '' AS goods_receipt_code,
+                po.vendor AS supplier_name,
+                po.id AS buyer_id,
+                po.id AS pr_order_id,
+                po.datecreated AS date_add,
+                po.approve_status AS approval,
+                2 AS type,
+                po.project,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN 'change_order_item'
+                    WHEN pod.id IS NOT NULL THEN 'order_item'
+                    ELSE NULL
+                END AS order_item_type,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.id
+                    ELSE pod.id
+                END AS item_detail_id,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.item_code
+                    ELSE pod.item_code
+                END AS commodity_code,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.description
+                    ELSE pod.description
+                END AS description,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.quantity
+                    ELSE pod.quantity
+                END AS po_quantities,
+                0 AS quantities,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.quantity
+                    ELSE pod.quantity
+                END AS remaining_quantities,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.unit_id
+                    ELSE pod.unit_id
+                END AS unit_id,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.imp_local_status
+                    ELSE pod.imp_local_status
+                END AS imp_local_status,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.tracker_status
+                    ELSE pod.tracker_status
+                END AS tracker_status,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.production_status
+                    ELSE pod.production_status
+                END AS production_status,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.payment_date
+                    ELSE pod.payment_date
+                END AS payment_date,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.est_delivery_date
+                    ELSE pod.est_delivery_date
+                END AS est_delivery_date,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.delivery_date
+                    ELSE pod.delivery_date
+                END AS delivery_date,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.management_remarks
+                    ELSE pod.remarks
+                END AS remarks,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.lead_time_days
+                    ELSE pod.lead_time_days
+                END AS lead_time_days,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN COALESCE(cod.advance_payment, 0)
+                    ELSE COALESCE(pod.advance_payment, 0)
+                END AS advance_payment,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.shop_submission
+                    ELSE pod.shop_submission
+                END AS shop_submission,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.shop_approval
+                    ELSE pod.shop_approval
+                END AS shop_approval,
+                CASE
+                    WHEN cod.id IS NOT NULL THEN cod.actual_remarks
+                    ELSE pod.actual_remarks
+                END AS actual_remarks,
+                po.delivery_status
+            FROM tblpur_order_detail AS pod
+            LEFT JOIN tblpur_orders AS po ON po.id = pod.pur_order
+            LEFT JOIN (
+                SELECT co1.id, co1.po_order_id
+                FROM tblco_orders AS co1
+                INNER JOIN (
+                    SELECT po_order_id, MAX(id) AS latest_id
+                    FROM tblco_orders
+                    GROUP BY po_order_id
+                ) AS latest_co ON latest_co.latest_id = co1.id
+            ) AS co ON co.po_order_id = po.id
+            LEFT JOIN tblco_order_detail AS cod ON cod.pur_order = co.id AND cod.item_code = pod.item_code
+            WHERE po.status_goods = 0
+            GROUP BY po.id, COALESCE(cod.item_code, pod.item_code)
+        ) AS combined_orders
+    ) AS final_result";
+
+    $allColumns = [];
+    foreach ($aColumns as $column) {
+        if (strpos($column, ' as ') !== false) {
+            // Extract alias and real column name
+            $aliasColumn = strbefore($column, ' as');
+            $aliasName = strafter($column, ' as ');
+            $allColumns[] = "$aliasColumn AS $aliasName";
+        } else {
+            $allColumns[] = $column;
+        }
+    }
+
+    /*
+     * Ordering
+     */
+    $sOrder = '';
+    if ($CI->input->post('order')) {
+        $sOrder = 'ORDER BY ';
+        foreach ($CI->input->post('order') as $key => $val) {
+            $columnName = $aColumns[intval($data['order'][$key]['column'])];
+            $dir = strtoupper($data['order'][$key]['dir']);
+            $type = $data['order'][$key]['type'] ?? null;
+
+            if (!in_array($dir, ['ASC', 'DESC'])) {
+                $dir = 'ASC';
+            }
+
+            if (strpos($columnName, ' as ') !== false) {
+                $columnName = strbefore($columnName, ' as');
+            }
+
+            if ($type === 'text') {
+                $sOrder .= "CONVERT($columnName USING utf8) COLLATE utf8_general_ci $dir, ";
+            } elseif ($type === 'number') {
+                $sOrder .= "CAST($columnName AS SIGNED) $dir, ";
+            } elseif ($type === 'date_picker') {
+                $sOrder .= "CAST($columnName AS DATE) $dir, ";
+            } elseif ($type === 'date_picker_time') {
+                $sOrder .= "CAST($columnName AS DATETIME) $dir, ";
+            } else {
+                $sOrder .= "$columnName $dir, ";
+            }
+        }
+        $sOrder = rtrim($sOrder, ', ');
+    }
+
+    /*
+     * Filtering
+     */
+    $sWhere = '';
+    if ((isset($data['search'])) && $data['search']['value'] != '') {
+        $search_value = trim($data['search']['value']);
+        $sWhere = 'WHERE (';
+
+        foreach ($aColumns as $i => $column) {
+            $columnName = strpos($column, ' as ') !== false ? strbefore($column, ' as') : $column;
+
+            if (isset($data['columns'][$i]) && $data['columns'][$i]['searchable'] == 'true') {
+                $sWhere .= "CONVERT($columnName USING utf8) LIKE '%" . $CI->db->escape_like_str($search_value) . "%' ESCAPE '!' OR ";
+            }
+        }
+
+        $sWhere = substr($sWhere, 0, -3) . ')';
+    }
+
+    /*
+     * SQL Queries
+     */
+    $additionalColumns = '';
+    if (count($additionalSelect) > 0) {
+        $additionalColumns = ',' . implode(',', $additionalSelect);
+    }
+
+    $where = implode(' ', $where);
+
+    if ($sWhere == '') {
+        $where = trim($where);
+        if (startsWith($where, 'AND') || startsWith($where, 'OR')) {
+            if (startsWith($where, 'OR')) {
+                $where = substr($where, 2);
+            } else {
+                $where = substr($where, 3);
+            }
+            $where = 'WHERE ' . $where;
+        }
+    }
+
+    $join = implode(' ', $join);
+
+    $havingSet = '';
+    if (!empty($having)) {
+        $havingSet = 'HAVING ' . $having;
+    }
+
+    $resultQuery = "
+    SELECT " . str_replace(' , ', ' ', implode(', ', $allColumns)) . " $additionalColumns
+    FROM $sTable
+    $join
+    $sWhere
+    $where
+    $sGroupBy
+    $havingSet
+    $sOrder
+    $sLimit
+    ";
+
+    $rResult = hooks()->apply_filters(
+        'datatables_sql_query_results',
+        $CI->db->query($resultQuery)->result_array(),
+        [
+            'table' => $sTable,
+            'limit' => $sLimit,
+            'order' => $sOrder,
+        ]
+    );
+
+    /* Data set length after filtering */
+    $iFilteredTotal = $CI->db->query("
+        SELECT COUNT(*) as iFilteredTotal
+        FROM $sTable
+        $join
+        $sWhere
+        $where
+        $sGroupBy
+    ")->row()->iFilteredTotal;
+
+    if (startsWith($where, 'AND')) {
+        $where = 'WHERE ' . substr($where, 3);
+    }
+
+    /* Total data set length */
+    $iTotal = $CI->db->query("SELECT COUNT(*) as iTotal FROM $sTable $join $where")->row()->iTotal;
+
+    return [
+        'rResult' => $rResult,
+        'output' => [
+            'draw' => $data['draw'] ? intval($data['draw']) : 0,
+            'iTotalRecords' => $iTotal,
+            'iTotalDisplayRecords' => $iFilteredTotal,
+            'aaData' => [],
+        ],
+    ];
+}

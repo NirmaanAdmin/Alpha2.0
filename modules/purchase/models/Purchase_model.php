@@ -15041,4 +15041,199 @@ class Purchase_model extends App_Model
 
         return $response;
     }
+
+    public function get_pur_orders()
+    {
+        return $this->db->query('select id, CONCAT(pur_order_number, " - ", pur_order_name) as name from ' . db_prefix() . 'pur_orders')->result_array();
+    }
+
+    public function get_purchase_tracker_charts($data = array())
+    {
+        $response = array();
+        $date_add = isset($data['date_add']) ? $data['date_add'] : '';
+        $delivery = isset($data['delivery']) ? $data['delivery'] : '';
+        $projects = isset($data['projects']) ? $data['projects'] : [];
+        $vendors = isset($data['vendors']) ? $data['vendors'] : [];
+        $tracker_status = isset($data['tracker_status']) ? $data['tracker_status'] : [];
+        $production_status = isset($data['production_status']) ? $data['production_status'] : [];
+        $pur_orders =  isset($data['pur_orders']) ? $data['pur_orders'] : [];
+
+        $response['total_po'] = $response['average_lead_time'] = $response['percentage_delivered'] = $response['average_advance_payments'] = $response['shop_drawings_approval'] = 0;
+        $response['bar_status_name'] = $response['bar_status_value'] = array();
+        $response['delivery_performance_labels'] = $response['delivery_performance_values'] = array();
+
+        $aColumns = [
+            'pr_order_id',
+            'tracker_status',
+            'est_delivery_date',
+            'delivery_date',
+            'lead_time_days',
+            'advance_payment',
+            'shop_approval',
+        ];
+        $join = [];
+        $where = [];
+
+        if (!empty($date_add)) {
+            $day_vouchers = to_sql_date($date_add);
+            $where[] = 'AND date_add <= "' . $day_vouchers . '"';
+        }
+
+        if (!empty($delivery)) {
+            if ($delivery == "undelivered") {
+                $where[] = 'AND delivery_status = "0"';
+            } else if ($delivery == "partially_delivered") {
+                $where[] = 'AND delivery_status = "1"';
+            } else if ($delivery == "completely_delivered") {
+                $where[] = 'AND delivery_status = "2"';
+            } else {
+                $where[] = 'AND delivery_status = "0"';
+            }
+        }
+
+        if (!empty($projects)) {
+            $where[] = 'AND project IN (' . implode(',', $projects) . ')';
+        }
+
+        if (!empty($vendors)) {
+            $where[] = 'AND supplier_name IN (' . implode(',', $vendors) . ')';
+        }
+
+        if (!empty($tracker_status)) {
+            $where[] = 'AND tracker_status IN (' . implode(',', $tracker_status) . ')';
+        }
+
+        if (!empty($production_status)) {
+            $where[] = 'AND production_status IN (' . implode(',', $production_status) . ')';
+        }
+
+        if (!empty($pur_orders)) {
+            $where[] = 'AND pr_order_id IN (' . implode(',', $pur_orders) . ')';
+        }
+
+        $result = data_tables_purchase_tracker_init($aColumns, $join, $where);
+
+        if (!empty($result)) {
+            $result = $result['rResult'];
+            $all_records = count($result);
+            $response['total_po'] = count(
+                array_unique(
+                    array_column(
+                        array_filter($result, fn($item) => !empty($item['pr_order_id'])),
+                        'pr_order_id'
+                    )
+                )
+            );
+            $total_lead_time = count(array_filter($result, fn($item) => !empty($item['lead_time_days'])));
+            $sum_lead_time = array_reduce($result, function ($carry, $item) {
+                return $carry + (is_numeric($item['lead_time_days']) ? (int)$item['lead_time_days'] : 0);
+            }, 0);
+            if ($total_lead_time > 0) {
+                $response['average_lead_time'] = $sum_lead_time / $total_lead_time;
+            }
+
+            $all_schedule_count = count(array_filter($result, function ($item) {
+                return !empty($item['delivery_date']) && !empty($item['est_delivery_date']);
+            }));
+            $est_delivery_count = count(array_filter($result, function ($item) {
+                return !empty($item['est_delivery_date'])
+                    && !empty($item['delivery_date'])
+                    && strtotime($item['est_delivery_date']) >= strtotime($item['delivery_date']);
+            }));
+            $response['percentage_delivered'] = $all_schedule_count > 0 ? round(($est_delivery_count / $all_schedule_count) * 100) : 0;
+
+            $total_advance_payment = count(array_filter($result, fn($item) => !empty($item['advance_payment'])));
+            $sum_advance_payment = array_reduce($result, function ($carry, $item) {
+                return $carry + (is_numeric($item['advance_payment']) ? (int)$item['advance_payment'] : 0);
+            }, 0);
+            if ($total_advance_payment > 0) {
+                $response['average_advance_payments'] = $sum_advance_payment / $total_advance_payment;
+            }
+
+            $total_shop_approval = count(array_filter($result, function ($item) {
+                return !empty($item['shop_approval']);
+            }));
+            $response['shop_drawings_approval'] = $all_records > 0 ? round(($total_shop_approval / $all_records) * 100, 2) : 0;
+
+            $all_statuses = get_purchase_tracker_status();
+            $bar_status = array();
+            foreach ($all_statuses as $status) {
+                if ($status['id'] != 1) {
+                    $bar_status[$status['id']] = [
+                        'name'  => $status['name'],
+                        'value' => 0
+                    ];
+                }
+            }
+            foreach ($result as $key => $value) {
+                $tracker_status = $value['tracker_status'];
+                if (isset($bar_status[$tracker_status])) {
+                    $bar_status[$tracker_status]['value'] += 1;
+                }
+            }
+            if (!empty($bar_status)) {
+                usort($bar_status, function ($a, $b) {
+                    return $b['value'] <=> $a['value'];
+                });
+                $response['bar_status_name'] = array_column($bar_status, 'name');
+                $response['bar_status_value'] = array_column($bar_status, 'value');
+            }
+
+            $response['delivery_performance_labels'] = ['On-Time', 'Delayed'];
+            $response['delivery_performance_values'] = [$response['percentage_delivered'], round(100 - $response['percentage_delivered'])];
+        }
+
+        return $response;
+    }
+
+    public function change_pt_production_status($status, $id, $type)
+    {
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'co_order_detail', ['production_status' => $status]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'goods_receipt_detail', ['production_status' => $status]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'pur_order_detail', ['production_status' => $status]);
+        } else {
+            return true;
+        }
+        return true;
+    }
+
+    public function change_pt_imp_local_status($status, $id, $type)
+    {
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'co_order_detail', ['imp_local_status' => $status]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'goods_receipt_detail', ['imp_local_status' => $status]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'pur_order_detail', ['imp_local_status' => $status]);
+        } else {
+            return true;
+        }
+        return true;
+    }
+
+    public function change_pt_tracker_status($status, $id, $type)
+    {
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'co_order_detail', ['tracker_status' => $status]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'goods_receipt_detail', ['tracker_status' => $status]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $this->db->update(db_prefix() . 'pur_order_detail', ['tracker_status' => $status]);
+        } else {
+            return true;
+        }
+        return true;
+    }
 }

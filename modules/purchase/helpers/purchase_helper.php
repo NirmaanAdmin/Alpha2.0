@@ -4847,3 +4847,31 @@ function get_vbt_payment_status($id = '')
     }
     return '';
 }
+
+function get_purchase_tracker_status($tracker_status_id = '')
+{
+    $tracker_status = [
+        ['id' => 1, 'name' => _l('not_set')],
+        ['id' => 2, 'name' => _l('SPC')],
+        ['id' => 3, 'name' => _l('RFQ')],
+        ['id' => 4, 'name' => _l('FQR')],
+        ['id' => 5, 'name' => _l('POI')],
+        ['id' => 6, 'name' => _l('PIR')],
+    ];
+    if (!empty($tracker_status_id)) {
+        $key = array_search($tracker_status_id, array_column($tracker_status, 'id'));
+        return $key !== false ? $tracker_status[$key]['name'] : '';
+    }
+    return $tracker_status;
+}
+
+function get_purchase_tracker_production_status()
+{
+    $production_status = [
+        ['id' => 1, 'name' => _l('not_started')],
+        ['id' => 2, 'name' => _l('approved')],
+        ['id' => 3, 'name' => _l('on_going')],
+        ['id' => 4, 'name' => _l('Delivered')],
+    ];
+    return $production_status;
+}

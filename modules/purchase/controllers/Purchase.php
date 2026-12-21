@@ -8830,5 +8830,434 @@ class purchase extends AdminController
         die;
     }
 
-    
+    public function purchase_tracker()
+    {
+        $data['title'] = 'Purchase Tracker';
+        $data['vendors'] = $this->purchase_model->get_vendor();
+        $data['projects'] = $this->projects_model->get();
+        $data['pur_orders'] = $this->purchase_model->get_pur_orders();
+        $this->load->view('purchase_tracker/manage_purchase_tracker', $data);
+    }
+
+    public function table_purchase_tracker()
+    {
+        $this->app->get_table_data(module_views_path('purchase', 'purchase_tracker/table_purchase_tracker'));
+    }
+
+    public function get_purchase_tracker_charts()
+    {
+        $data = $this->input->post();
+        $result = $this->purchase_model->get_purchase_tracker_charts($data);
+        echo json_encode($result);
+        die;
+    }
+
+    public function update_pt_payment_date()
+    {
+        $id = $this->input->post('id');
+        $payment_date = $this->input->post('payment_date');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$payment_date) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['payment_date' => $payment_date]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['payment_date' => $payment_date]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['payment_date' => $payment_date]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('payment_date_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_est_delivery_date()
+    {
+        $id = $this->input->post('id');
+        $est_delivery_date_date = $this->input->post('est_delivery_date');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$est_delivery_date_date) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['est_delivery_date' => $est_delivery_date_date]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['est_delivery_date' => $est_delivery_date_date]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['est_delivery_date' => $est_delivery_date_date]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('est_delivery_date_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_delivery_date()
+    {
+        $id = $this->input->post('id');
+        $delivery_date = $this->input->post('delivery_date');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$delivery_date) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['delivery_date' => $delivery_date]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['delivery_date' => $delivery_date]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['delivery_date' => $delivery_date]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('delivery_date_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_remarks()
+    {
+        $id = $this->input->post('id');
+        $remarks = $this->input->post('remarks');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$remarks) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['management_remarks' => $remarks]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['remarks' => $remarks]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['remarks' => $remarks]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('remarks_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_lead_time_days()
+    {
+        $id = $this->input->post('id');
+        $lead_time_days = $this->input->post('lead_time_days');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$lead_time_days) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['lead_time_days' => $lead_time_days]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['lead_time_days' => $lead_time_days]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['lead_time_days' => $lead_time_days]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('lead_time_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_advance_payment()
+    {
+        $id = $this->input->post('id');
+        $advance_payment = $this->input->post('advance_payment');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$advance_payment) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['advance_payment' => $advance_payment]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['advance_payment' => $advance_payment]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['advance_payment' => $advance_payment]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('advance_payment_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_shop_submission()
+    {
+        $id = $this->input->post('id');
+        $shop_submission = $this->input->post('shop_submission');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$shop_submission) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['shop_submission' => $shop_submission]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['shop_submission' => $shop_submission]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['shop_submission' => $shop_submission]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('shop_submission_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_shop_approval()
+    {
+        $id = $this->input->post('id');
+        $shop_approval = $this->input->post('shop_approval');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$shop_approval) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['shop_approval' => $shop_approval]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['shop_approval' => $shop_approval]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['shop_approval' => $shop_approval]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('shop_approval_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function update_pt_actual_remarks()
+    {
+        $id = $this->input->post('id');
+        $actual_remarks = $this->input->post('actual_remarks');
+        $type = $this->input->post('type');
+
+        if (!$id  || !$actual_remarks) {
+            echo json_encode(['success' => false, 'message' => _l('invalid_request')]);
+            return;
+        }
+        // Perform the update
+        if($type == "change_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblco_order_detail', ['actual_remarks' => $actual_remarks]);
+        } elseif ($type == "goods_receipt") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblgoods_receipt_detail', ['actual_remarks' => $actual_remarks]);
+        } elseif ($type == "pur_order") {
+            $this->db->where('id', $id);
+            $success = $this->db->update('tblpur_order_detail', ['actual_remarks' => $actual_remarks]);
+        } else {
+            $success = false;
+        }
+
+        if ($success) {
+            echo json_encode(['success' => true, 'message' => _l('remarks_updated')]);
+        } else {
+            echo json_encode(['success' => false, 'message' => _l('update_failed')]);
+        }
+    }
+
+    public function change_pt_production_status($status, $id, $type)
+    {
+        // Define an array of statuses with their corresponding labels and texts
+        $production_labels = [
+            1 => ['label' => 'danger', 'table' => 'not_started', 'text' => _l('not_started')],
+            2 => ['label' => 'success', 'table' => 'approved', 'text' => _l('approved')],
+            3 => ['label' => 'info', 'table' => 'on_going', 'text' => _l('on_going')],
+            4 => ['label' => 'warning', 'table' => 'delivered', 'text' => _l('Delivered')],
+
+        ];
+        $success = $this->purchase_model->change_pt_production_status($status, $id, $type);
+        $message = $success ? _l('change_production_status_successfully') : _l('change_production_status_fail');
+
+        $html = '';
+        $status_str = $production_labels[$status]['text'] ?? '';
+        $class = $production_labels[$status]['label'] ?? '';
+
+
+        $html .= '<div class="dropdown inline-block mleft5 table-export-exclude">';
+        $html .= '<a href="#" class="dropdown-toggle text-dark" id="tablePurOderStatus-' . $id . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+        $html .= '<span data-toggle="tooltip" title="' . _l('ticket_single_change_status') . '"><i class="fa fa-caret-down" aria-hidden="true"></i></span>';
+        $html .= '</a>';
+
+        $html .= '<ul class="dropdown-menu dropdown-menu-right" aria-labelledby="tablePurOderStatus-' . $id . '">';
+
+        // Generate the dropdown menu options dynamically
+        foreach ($production_labels as $key => $label) {
+            if ($key != $status) {
+                $html .= '<li>
+                    <a href="#" onclick="change_production_status(' . $key . ', ' . $id . ', ' . $type . '); return false;">
+                        ' . $label['text'] . '
+                    </a>
+                </li>';
+            }
+        }
+
+        $html .= '</ul>';
+        $html .= '</div>';
+
+
+        echo json_encode([
+            'success' => $success,
+            'status_str' => $status_str,
+            'class' => $class,
+            'mess' => $message,
+            'html' => $html,
+        ]);
+    }
+
+    public function change_pt_imp_local_status($status, $id, $type)
+    {
+        // Define an array of statuses with their corresponding labels and texts
+        $imp_local_labels = [
+            1 => ['label' => 'danger', 'table' => 'not_set', 'text' => _l('not_set')],
+            2 => ['label' => 'success', 'table' => 'imported', 'text' => _l('imported')],
+            3 => ['label' => 'info', 'table' => 'local', 'text' => _l('local')],
+        ];
+        $success = $this->purchase_model->change_pt_imp_local_status($status, $id, $type);
+        $message = $success ? _l('change_status_successfully') : _l('change_status_fail');
+        $html = '';
+        $status_str = $imp_local_labels[$status]['text'] ?? '';
+        $class = $imp_local_labels[$status]['label'] ?? '';
+        $html .= '<div class="dropdown inline-block mleft5 table-export-exclude">';
+        $html .= '<a href="#" class="dropdown-toggle text-dark" id="tableImpLocalStatus-' . $id . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+        $html .= '<span data-toggle="tooltip" title="' . _l('ticket_single_change_status') . '"><i class="fa fa-caret-down" aria-hidden="true"></i></span>';
+        $html .= '</a>';
+        $html .= '<ul class="dropdown-menu dropdown-menu-right" aria-labelledby="tableImpLocalStatus-' . $id . '">';
+        // Generate the dropdown menu options dynamically
+        foreach ($imp_local_labels as $key => $label) {
+            if ($key != $status) {
+                $html .= '<li>
+                    <a href="#" onclick="change_imp_local_status(' . $key . ', ' . $id . ', ' . $type . '); return false;">
+                        ' . $label['text'] . '
+                    </a>
+                </li>';
+            }
+        }
+        $html .= '</ul>';
+        $html .= '</div>';
+        echo json_encode([
+            'success' => $success,
+            'status_str' => $status_str,
+            'class' => $class,
+            'mess' => $message,
+            'html' => $html,
+        ]);
+    }
+
+    public function change_pt_tracker_status($status, $id, $type)
+    {
+        // Define an array of statuses with their corresponding labels and texts
+        $tracker_status_labels = [
+            1 => ['label' => 'danger', 'table' => 'not_set', 'text' => _l('not_set')],
+            2 => ['label' => 'info', 'table' => 'SPC', 'text' => 'SPC'],
+            3 => ['label' => 'info', 'table' => 'RFQ', 'text' => 'RFQ'],
+            4 => ['label' => 'info', 'table' => 'FQR', 'text' => 'FQR'],
+            5 => ['label' => 'info', 'table' => 'POI', 'text' => 'POI'],
+            6 => ['label' => 'info', 'table' => 'PIR', 'text' => 'PIR'],
+        ];
+        $success = $this->purchase_model->change_pt_tracker_status($status, $id, $type);
+        $message = $success ? _l('change_status_successfully') : _l('change_status_fail');
+        $html = '';
+        $status_str = $tracker_status_labels[$status]['text'] ?? '';
+        $class = $tracker_status_labels[$status]['label'] ?? '';
+        $html .= '<div class="dropdown inline-block mleft5 table-export-exclude">';
+        $html .= '<a href="#" class="dropdown-toggle text-dark" id="tableTrackerStatus-' . $id . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+        $html .= '<span data-toggle="tooltip" title="' . _l('ticket_single_change_status') . '"><i class="fa fa-caret-down" aria-hidden="true"></i></span>';
+        $html .= '</a>';
+        $html .= '<ul class="dropdown-menu dropdown-menu-right" aria-labelledby="tableTrackerStatus-' . $id . '">';
+        // Generate the dropdown menu options dynamically
+        foreach ($tracker_status_labels as $key => $label) {
+            if ($key != $status) {
+                $html .= '<li>
+                    <a href="#" onclick="change_tracker_status(' . $key . ', ' . $id . ', ' . $type . '); return false;">
+                        ' . $label['text'] . '
+                    </a>
+                </li>';
+            }
+        }
+        $html .= '</ul>';
+        $html .= '</div>';
+        echo json_encode([
+            'success' => $success,
+            'status_str' => $status_str,
+            'class' => $class,
+            'mess' => $message,
+            'html' => $html,
+        ]);
+    }
 }
